@@ -310,5 +310,24 @@
    "am_target_exact": 0.21833956967785897,
    "seconds": 491.07569646835327
   }
- ]
+ ],
+ "fem_current_conservation": {
+  "h_shell_mm": 4.0,
+  "h_core_mm": 12.0,
+  "nominal_current_A": 0.001,
+  "pair_1_7_31": {
+   "injected": 0.0010087806339610437,
+   "extracted": 0.001018074451858597,
+   "net_over_I": -0.009293817897553349,
+   "injected_over_I": 1.0087806339610437,
+   "extracted_over_I": 1.0180744518585971
+  },
+  "pair_2_16_21": {
+   "injected": 0.0010401220516686668,
+   "extracted": 0.0010153634118547539,
+   "net_over_I": 0.024758639813912946,
+   "injected_over_I": 1.040122051668667,
+   "extracted_over_I": 1.0153634118547539
+  }
+ }
 }

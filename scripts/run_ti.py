@@ -113,6 +113,18 @@ def fem_checks(sig, montage, el, levels):
     return out
 
 
+def current_conservation(sig, montage, el, level):
+    """Injected vs. extracted current of each electrode pair of the montage on a FEM mesh (coarse by default)."""
+    from tisim import fem as F
+    m, ct, ft = F.build_mesh(RADII, *level)
+    H = F.Head(m, ct, ft, sig, RADII[-1], ALPHA)
+    out = dict(h_shell_mm=1e3 * level[0], h_core_mm=1e3 * level[1], nominal_current_A=I)
+    for k, (a, b) in enumerate(montage):
+        out[f"pair_{k + 1}_{a}_{b}"] = H.electrode_currents(el[a], el[b], I)
+    print(json.dumps(out), flush=True)
+    return out
+
+
 def main():
     (ROOT / "results").mkdir(exist_ok=True)
     el = electrodes()
@@ -130,8 +142,18 @@ def main():
     res["A_montage_under_B"] = float(A.ti_envelope(SB.field_pair(TARGET[None], el[a], el[b], I)[1],
                                                    SB.field_pair(TARGET[None], el[c], el[d], I)[1])[0])
     res["fem"] = fem_checks(SIG_A, best, el, [(0.004, 0.012), (0.0028, 0.0085), (0.002, 0.006)])
+    res["fem_current_conservation"] = current_conservation(SIG_A, best, el, (0.004, 0.012))
     (ROOT / "results" / "summary.json").write_text(json.dumps(res, indent=1, default=float))
 
 
+def add_current_conservation():
+    """Add only the current-conservation check to an existing results/summary.json (python run_ti.py --currents)."""
+    f = ROOT / "results" / "summary.json"
+    res = json.loads(f.read_text())
+    res["fem_current_conservation"] = current_conservation(SIG_A, res["A_ITIS_V4.1"]["best_intensity"]["pairs"],
+                                                           np.array(res["electrodes"]), (0.004, 0.012))
+    f.write_text(json.dumps(res, indent=1, default=float))
+
+
 if __name__ == "__main__":
-    main()
+    add_current_conservation() if "--currents" in sys.argv else main()

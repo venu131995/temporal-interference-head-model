@@ -22,6 +22,11 @@ electrodes (6 deg half-angle, 9.6 mm radius) on the upper head, 1 mA per pair. T
 | Is TI focal at depth with two pairs? | **No.** The strongest montage puts 0.373 V/m in the outer cortex (99th percentile), 1.7 times the target value. Among montages within 80 % of the strongest, the most focal one reaches 0.206 V/m at the target with 0.290 V/m in the cortex (ratio 0.71). Two pairs cannot make a deep envelope maximum in a sphere; multi-electrode TI or more pairs would be needed. |
 | How much do conductivities matter? | Switching from set A to set B changes the target envelope by **+45 %** (0.218 to 0.317 V/m) for the same montage, while the best montage stays the same. Uncertain conductivities move the dose far more than they move the optimal montage. |
 
+![envelope maps](figures/envelope_maps.png)
+
+*`scripts/figures.py`, exact solution, set A, 1 mA per pair: envelope amplitude in the brain on the plane y = 0
+through the target (+), for the strongest montage and the most focal montage within 80 % of the strongest.*
+
 ## Methods
 
 **Exact solution** (`src/tisim/analytic.py`). In each shell the potential is a Legendre series in the angle to the
@@ -47,6 +52,7 @@ strongest montages.
 | Superposition: E(a->b) + E(b->c) = E(a->c) | 1e-10 |
 | Envelope formula: parallel, equal and orthogonal fields, sign of the second field | exact limits |
 | FEM vs exact, fields in the brain (400 points), three meshes | 0.08-1.0 % |
+| FEM current conservation, best montage, coarsest mesh: injected / extracted current per pair on the meshed scalp (`fem_current_conservation`) | pair 1: 1.009 / 1.018 mA, pair 2: 1.040 / 1.015 mA; net imbalance -0.9 % and +2.5 % of 1 mA, removed by the null-space projection of the right-hand side before the solve |
 
 ## Limitations
 
@@ -58,7 +64,9 @@ strongest montages.
 
 ## Run
 
-    conda create -n fx -c conda-forge fenics-dolfinx mpich pyvista; pip install gmsh
+    micromamba create -n fx -f environment.yml   # conda-forge: DOLFINx 0.11, gmsh 4.15, Open MPI (versions used)
+    micromamba activate fx
     python scripts/run_ti.py      # search (minutes) and FEM verification (about 15 min serial)
+    python scripts/run_ti.py --currents   # only the FEM current-conservation check, added to summary.json (< 1 min)
     python scripts/figures.py
     pytest tests

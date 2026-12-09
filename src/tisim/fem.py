@@ -78,15 +78,30 @@ class Head:
         W = fem.functionspace(mesh, ("DG", degree - 1, (3,)))
         self.W = W
 
-    def solve_pair(self, e_plus, e_minus, I=1.0):
-        """Potential and E = -grad(phi) (as a DG field) for current I in at e_plus and out at e_minus."""
+    def _caps(self, e_plus, e_minus, I):
+        """Injected (at e_plus) and extracted (at e_minus) current densities on the scalp, as UFL expressions."""
         J0 = I / (2 * np.pi * self.R ** 2 * (1 - np.cos(self.alpha)))
         rhat = self.x / ufl.sqrt(ufl.dot(self.x, self.x))
         c = np.cos(self.alpha)
         ep = ufl.as_vector([float(t) for t in e_plus])
         em = ufl.as_vector([float(t) for t in e_minus])
-        g = J0 * (ufl.conditional(ufl.ge(ufl.dot(rhat, ep), c), 1.0, 0.0) -
-                  ufl.conditional(ufl.ge(ufl.dot(rhat, em), c), 1.0, 0.0))
+        return (J0 * ufl.conditional(ufl.ge(ufl.dot(rhat, ep), c), 1.0, 0.0),
+                J0 * ufl.conditional(ufl.ge(ufl.dot(rhat, em), c), 1.0, 0.0))
+
+    def electrode_currents(self, e_plus, e_minus, I=1.0):
+        """Current entering at e_plus and leaving at e_minus, integrated over the meshed scalp facets (the Neumann
+        data the solver sees), and the net current (would be removed with the null space before the solve)."""
+        g_in, g_out = self._caps(e_plus, e_minus, I)
+        comm = self.mesh.comm
+        tot = lambda f: comm.allreduce(fem.assemble_scalar(fem.form(f * self.ds)), op=MPI.SUM)  # noqa: E731
+        inj, ext = tot(g_in), tot(g_out)
+        return dict(injected=float(inj), extracted=float(ext), net_over_I=float((inj - ext) / I),
+                    injected_over_I=float(inj / I), extracted_over_I=float(ext / I))
+
+    def solve_pair(self, e_plus, e_minus, I=1.0):
+        """Potential and E = -grad(phi) (as a DG field) for current I in at e_plus and out at e_minus."""
+        g_in, g_out = self._caps(e_plus, e_minus, I)
+        g = g_in - g_out
         b = assemble_vector(fem.form(g * self.v * self.ds))
         b.ghostUpdate(addv=PETSc.InsertMode.ADD, mode=PETSc.ScatterMode.REVERSE)
         self.ns.remove(b)
